@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每日打卡</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f6f7fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #222;
+    }
+
+    .page {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 18px 40px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 22px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #ffffff, #edf4ff);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      letter-spacing: 0.5px;
+    }
+
+    .date {
+      margin-top: 8px;
+      color: #666;
+      font-size: 15px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .stat {
+      flex: 1;
+      background: rgba(255,255,255,0.78);
+      border-radius: 18px;
+      padding: 16px 10px;
+      text-align: center;
+    }
+
+    .num {
+      color: #2f6fed;
+      font-size: 30px;
+      font-weight: 800;
+    }
+
+    .label {
+      color: #666;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 92px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: #f5f6fa;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .main-btn {
+      width: 100%;
+      border: none;
+      border-radius: 999px;
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: #2f6fed;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .main-btn.done {
+      background: #21b26f;
+    }
+
+    .record {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .record:last-child {
+      border-bottom: none;
+    }
+
+    .record-date {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .record-note {
+      margin-top: 5px;
+      color: #777;
+      font-size: 13px;
+      word-break: break-word;
+      max-width: 380px;
+    }
+
+    .check {
+      color: #21b26f;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .empty {
+      text-align: center;
+      color: #999;
+      padding: 24px 0;
+      font-size: 14px;
+    }
+
+    .clear-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: #999;
+      font-size: 14px;
+      padding: 8px;
+      cursor: pointer;
+    }
+
+    .tip {
+      color: #777;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="card hero">
+      <h1>每日打卡</h1>
+      <div class="date" id="todayText"></div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="num" id="totalDays">0</div>
+          <div class="label">累计打卡</div>
+        </div>
+        <div class="stat">
+          <div class="num" id="streakDays">0</div>
+          <div class="label">连续打卡</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">今天记录</div>
+      <textarea id="note" maxlength="80" placeholder="写一句今天的完成情况，例如：背单词30分钟"></textarea>
+      <button class="main-btn" id="checkBtn">立即打卡</button>
+    </section>
+
+    <section class="card">
+      <div class="section-title">打卡记录</div>
+      <div id="recordList"></div>
+    </section>
+
+    <button class="clear-btn" id="clearBtn">清空记录</button>
+    <div class="tip">数据保存在当前浏览器中。换手机或清理浏览器后，记录可能会消失。</div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "web_checkin_records";
+
+    const todayText = document.getElementById("todayText");
+    const totalDays = document.getElementById("totalDays");
+    const streakDays = document.getElementById("streakDays");
+    const note = document.getElementById("note");
+    const checkBtn = document.getElementById("checkBtn");
+    const recordList = document.getElementById("recordList");
+    const clearBtn = document.getElementById("clearBtn");
+
+    function getDateString(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getRecords() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function calcStreak(records) {
+      const set = new Set(records.map(item => item.date));
+      let count = 0;
+      let current = new Date();
+
+      while (true) {
+        const dateStr = getDateString(current);
+        if (set.has(dateStr)) {
+          count++;
+          current.setDate(current.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      return count;
+    }
+
+    function render() {
+      const today = getDateString(new Date());
+      const records = getRecords();
+      const todayRecord = records.find(item => item.date === today);
+
+      todayText.textContent = "今天是 " + today;
+      totalDays.textContent = records.length;
+      streakDays.textContent = calcStreak(records);
+
+      if (todayRecord) {
+        note.value = todayRecord.note || "";
+        checkBtn.textContent = "今日已打卡，点击更新备注";
+        checkBtn.classList.add("done");
+      } else {
+        note.value = "";
+        checkBtn.textContent = "立即打卡";
+        checkBtn.classList.remove("done");
+      }
+
+      if (records.length === 0) {
+        recordList.innerHTML = '<div class="empty">还没有打卡记录</div>';
+        return;
+      }
+
+      recordList.innerHTML = records.map(item => `
+        <div class="record">
+          <div>
+            <div class="record-date">${item.date}</div>
+            <div class="record-note">${item.note || "无备注"}</div>
+          </div>
+          <div class="check">✓</div>
+        </div>
+      `).join("");
+    }
+
+    checkBtn.addEventListener("click", () => {
+      const today = getDateString(new Date());
+      const records = getRecords();
+      const index = records.findIndex(item => item.date === today);
+
+      if (index >= 0) {
+        records[index].note = note.value.trim();
+        alert("已更新备注");
+      } else {
+        records.unshift({
+          date: today,
+          note: note.value.trim()
+        });
+        alert("打卡成功");
+      }
+
+      saveRecords(records);
+      render();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (confirm("确认清空全部打卡记录吗？")) {
+        localStorage.removeItem(STORAGE_KEY);
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
